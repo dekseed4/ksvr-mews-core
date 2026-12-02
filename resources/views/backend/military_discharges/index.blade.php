@@ -25,6 +25,7 @@
             'unit_received' => 'หน่วย(รับเอกสาร)',
             'unit_sent'     => 'หน่วย(ส่งเอกสาร)',
             'med_sent_spn'  => 'เวชกรรม(ส่งเอกสาร ศปน.)',
+            'spn_delivered_sd6' => 'แผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่',
         ];
 
         $todayThaiShort = now()->day . '/' . now()->month . '/' . substr((string)(now()->year + 543), -2);
@@ -111,12 +112,21 @@
         </a>
 
         <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'completed']) }}"
-           class="bg-white p-4 rounded-2xl shadow-sm border {{ $statusFilter === 'completed' ? 'border-emerald-400 ring-2 ring-emerald-500/10' : 'border-slate-200 hover:border-emerald-300' }} flex items-center justify-between transition-all">
+           class="bg-white p-4 rounded-2xl shadow-sm border {{ $statusFilter === 'completed' ? 'border-cyan-400 ring-2 ring-cyan-500/10' : 'border-slate-200 hover:border-cyan-300' }} flex items-center justify-between transition-all">
             <div>
-                <p class="text-[11px] font-bold text-emerald-600 uppercase">3. ส่ง ศปน. ครบ</p>
-                <h3 class="text-2xl font-black text-emerald-600 mt-0.5">{{ number_format($summary['completed']) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
+                <p class="text-[11px] font-bold text-cyan-600 uppercase">3. ส่ง ศปน. ครบ</p>
+                <h3 class="text-2xl font-black text-cyan-600 mt-0.5">{{ number_format($summary['completed']) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-circle-check"></i></div>
+            <div class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-file-circle-check"></i></div>
+        </a>
+
+        <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'discharged']) }}"
+           class="bg-emerald-50/70 p-4 rounded-2xl shadow-sm border-2 {{ $statusFilter === 'discharged' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-emerald-200 hover:border-emerald-400' }} flex items-center justify-between transition-all">
+            <div>
+                <p class="text-[11px] font-black text-emerald-700 uppercase">4. ปลดแล้ว (สด.6)</p>
+                <h3 class="text-2xl font-black text-emerald-600 mt-0.5">{{ number_format($summary['discharged'] ?? 0) }} <span class="text-xs font-medium text-emerald-600/70">นาย</span></h3>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0"><i class="fa-solid fa-circle-check"></i></div>
         </a>
     </div>
 
@@ -137,6 +147,7 @@
                     <option value="preparing" {{ $statusFilter === 'preparing' ? 'selected' : '' }}>1. กำลังเตรียมเอกสาร</option>
                     <option value="unit_sent" {{ $statusFilter === 'unit_sent' ? 'selected' : '' }}>2. หน่วยส่งเอกสารแล้ว</option>
                     <option value="completed" {{ $statusFilter === 'completed' ? 'selected' : '' }}>3. เวชกรรมส่ง ศปน. ครบแล้ว</option>
+                    <option value="discharged" {{ $statusFilter === 'discharged' ? 'selected' : '' }}>4. แผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่ (ปลดแล้ว)</option>
                 </select>
             </form>
 
@@ -239,12 +250,14 @@
                 $cntRec  = $countFilledDocs('unit_received');
                 $cntSent = $countFilledDocs('unit_sent');
                 $cntSpn  = $countFilledDocs('med_sent_spn');
+                $cntSd6  = $countFilledDocs('spn_delivered_sd6');
 
-                $statusBadge = $item->process_status === 'completed' 
-                    ? ['text' => 'ส่ง ศปน. ครบแล้ว', 'class' => 'bg-emerald-100 text-emerald-800 border-emerald-300']
-                    : ($item->process_status === 'unit_sent' 
-                        ? ['text' => 'หน่วยส่งเอกสารแล้ว', 'class' => 'bg-blue-100 text-blue-800 border-blue-300'] 
-                        : ['text' => 'กำลังเตรียมเอกสาร', 'class' => 'bg-amber-100 text-amber-800 border-amber-300']);
+                $statusBadge = match ($item->process_status) {
+                    'discharged' => ['text' => 'ปลดแล้ว (ส่งมอบ สด.6)', 'class' => 'bg-emerald-500 text-white border-emerald-400 shadow-sm'],
+                    'completed'  => ['text' => 'ส่ง ศปน. ครบแล้ว',       'class' => 'bg-cyan-100 text-cyan-800 border-cyan-300'],
+                    'unit_sent'  => ['text' => 'หน่วยส่งเอกสารแล้ว',     'class' => 'bg-blue-100 text-blue-800 border-blue-300'],
+                    default      => ['text' => 'กำลังเตรียมเอกสาร',      'class' => 'bg-amber-100 text-amber-800 border-amber-300'],
+                };
 
                 $searchHaystack = strtolower($fullSoldierName . ' ' . ($pt->cid ?? '') . ' ' . ($pt->hn ?? '') . ' ' . $unitName . ' ' . $cleanDisplayDx);
             @endphp
@@ -298,13 +311,15 @@
                     <!-- ปุ่มเครื่องมือจัดการฝั่งขวา -->
                     <div class="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 shrink-0">
                         
-                        <!-- สรุปตัวเลขเอกสาร 7 ช่อง x 3 ขั้นตอน -->
+                        <!-- สรุปตัวเลขเอกสาร 7 ช่อง x 4 ขั้นตอน -->
                         <div class="hidden xl:flex items-center gap-1 text-[11px] font-bold bg-slate-900/70 px-2.5 py-1 rounded-xl border border-slate-700 mr-1" title="จำนวนเอกสารที่ลงวันที่แล้วในแต่ละขั้นตอน (เต็ม 7 รายการ)">
                             <span class="{{ $cntRec > 0 ? 'text-indigo-300' : 'text-slate-500' }}">รับ:{{ $cntRec }}/7</span>
                             <span class="text-slate-600">|</span>
                             <span class="{{ $cntSent > 0 ? 'text-sky-300' : 'text-slate-500' }}">ส่ง:{{ $cntSent }}/7</span>
                             <span class="text-slate-600">|</span>
                             <span class="{{ $cntSpn > 0 ? 'text-emerald-300' : 'text-slate-500' }}">ศปน:{{ $cntSpn }}/7</span>
+                            <span class="text-slate-600">|</span>
+                            <span class="{{ $cntSd6 > 0 ? 'text-purple-300' : 'text-slate-500' }}">สด.6:{{ $cntSd6 }}/7</span>
                         </div>
 
                         <!-- ปุ่มกาง/พับดูตารางเอกสาร -->
@@ -595,6 +610,7 @@
                         <option value="preparing">1. กำลังเตรียมเอกสาร</option>
                         <option value="unit_sent">2. หน่วยส่งเอกสารให้ รพ. แล้ว</option>
                         <option value="completed">3. เวชกรรมส่งเอกสาร ศปน. ครบถ้วนแล้ว</option>
+                        <option value="discharged">4. แผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่ (ปลดแล้ว)</option>
                     </select>
                 </div>
             </div>
@@ -612,6 +628,9 @@
                         </button>
                         <button type="button" onclick="fillStageWithDate('med_sent_spn', '{{ $todayThaiShort }}')" class="px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold shadow-sm">
                             ⚡ ลงวันนี้: เวชกรรม(ส่ง ศปน.)
+                        </button>
+                        <button type="button" onclick="fillStageWithDate('spn_delivered_sd6', '{{ $todayThaiShort }}')" class="px-2.5 py-1 bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 rounded-lg text-[11px] font-bold shadow-sm">
+                            ⚡ ลงวันนี้: ศปน. ส่งมอบ สด.6
                         </button>
                     </div>
                 </div>
@@ -676,7 +695,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js"></script>
 <script>
     const docColKeys = ['medical_history', 'old_hospital_cert', 'camp_hospital_cert', 'unit_memo', 'military_profile', 'photos_6', 'form_p25'];
-    const stageKeys  = ['unit_received', 'unit_sent', 'med_sent_spn'];
+    const stageKeys  = ['unit_received', 'unit_sent', 'med_sent_spn', 'spn_delivered_sd6'];
     const updateUrlTemplate = "{{ route('backend.military_discharges.update', '__ID__') }}";
     let allPapersExpanded = false;
 

@@ -28,6 +28,7 @@ class MilitaryDischargeController extends Controller
             'unit_received' => $emptyRow,
             'unit_sent'     => $emptyRow,
             'med_sent_spn'  => $emptyRow,
+            'spn_delivered_sd6' => $emptyRow,
         ];
     }
 
@@ -63,10 +64,11 @@ class MilitaryDischargeController extends Controller
         $allInBatch = $allInBatchQuery->get();
 
         $summary = [
-            'total'     => $allInBatch->count(),
-            'preparing' => $allInBatch->where('process_status', 'preparing')->count(),
-            'unit_sent' => $allInBatch->where('process_status', 'unit_sent')->count(),
-            'completed' => $allInBatch->where('process_status', 'completed')->count(),
+            'total'      => $allInBatch->count(),
+            'preparing'  => $allInBatch->where('process_status', 'preparing')->count(),
+            'unit_sent'  => $allInBatch->where('process_status', 'unit_sent')->count(),
+            'completed'  => $allInBatch->where('process_status', 'completed')->count(),
+            'discharged' => $allInBatch->where('process_status', 'discharged')->count(),
         ];
 
         // ดึงรายชื่อพลทหารในผลัดสำหรับค้นหาเพื่อเพิ่มเคสนำปลด
@@ -133,7 +135,7 @@ class MilitaryDischargeController extends Controller
 
         $request->validate([
             'diagnosis_text'       => 'required|string|max:255',
-            'process_status'       => 'required|in:preparing,unit_sent,completed',
+            'process_status'       => 'required|in:preparing,unit_sent,completed,discharged',
             'hospital_coordinator' => 'nullable|string|max:255',
             'unit_coordinator'     => 'nullable|string|max:255',
             'matrix'               => 'nullable|array',
@@ -147,7 +149,11 @@ class MilitaryDischargeController extends Controller
             'unit_coordinator'     => $request->unit_coordinator,
         ]);
 
-        return back()->with('success', 'บันทึกการอัปเดตตารางเอกสารนำปลดทหารเรียบร้อยแล้ว!');
+        $msg = $request->process_status === 'discharged'
+            ? 'บันทึกเรียบร้อยแล้ว! อัปเดตสถานะเป็น "ปลดแล้ว (ศปน. ส่งมอบ สด.6)"'
+            : 'บันทึกการอัปเดตตารางเอกสารนำปลดทหารเรียบร้อยแล้ว!';
+
+        return back()->with('success', $msg);
     }
 
     public function destroy($id)

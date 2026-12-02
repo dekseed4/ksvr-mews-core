@@ -543,7 +543,7 @@ class ReportExportController extends Controller
     // =========================================================================
     private function buildDischargesReport(Request $request): array
     {
-        $user = auth()->user();
+        $user    = auth()->user();
         $batch   = $request->query('intake_batch', 'all');
         $unitId  = $request->query('unit_id', '');
         $pStatus = $request->query('process_status', $request->query('status', ''));
@@ -552,50 +552,174 @@ class ReportExportController extends Controller
             ->whereHas('patient');
         $this->applyMedicScope($query, $user);
 
-        if ($batch !== '' && $batch !== 'all') $query->where('intake_batch', $batch);
-        if (!empty($unitId)) $query->where('military_unit_id', $unitId);
-        if (!empty($pStatus) &&$pStatus !== 'all') $query->where('process_status',$pStatus);
+        if ($batch !== '' && $batch !== 'all') {
+            $query->where('intake_batch', $batch);
+        }
+        if (!empty($unitId)) {
+            $query->where('military_unit_id', $unitId);
+        }
+        if (!empty($pStatus) && $pStatus !== 'all') {
+            $query->where('process_status', $pStatus);
+        }
 
-        $records =$query->orderBy('intake_batch', 'desc')
+        $records = $query->orderBy('intake_batch', 'desc')
             ->orderByRaw('COALESCE(military_unit_id, 9999) ASC')
             ->orderBy('id', 'asc')
             ->get();
 
+        // ป้ายสถานะครบทั้ง 4 ขั้นตอน (รองรับค่าเดิม + ข้อ 4 ปลดแล้ว)
         $statusLabels = [
-            'preparing'   => 'จัดเตรียมเอกสาร',
+            'preparing'   => 'กำลังเตรียมเอกสาร',
+            'unit_sent'   => 'หน่วยส่งเอกสารแล้ว',
             'in_progress' => 'กำลังดำเนินการนำปลด',
             'submitted'   => 'ส่งเอกสารแล้ว / รอผล',
-            'completed'   => 'ปลดประจำการแล้ว (ส่ง ศปน. ครบ)',
+            'completed'   => 'เวชกรรมส่ง ศปน. ครบแล้ว',
+            'discharged'  => 'ปลดแล้ว (ศปน. ส่งมอบ สด.6)',
         ];
 
-        $headers = ['ลำดับ', 'ยศ ชื่อ-นามสกุล', 'เลข ปชช.', 'HN', 'หน่วยฝึก', 'ผลัด', 'ประเภทการนำปลด', 'โรควินิจฉัยนำปลด (Dx.)', 'สถานะเอกสาร', 'วันที่ขึ้นทะเบียน'];
-        $rows = [];$physCnt = 0;
-        $mentalCnt = 0;
-        $doneCnt = 0;
+        // โครงสร้าง 7 เอกสาร x 4 ขั้นตอน (ตรงกับหน้า index.blade.php)
+        $docColumns = [
+            'medical_history'    => 'ประวัติการรักษา',
+            'old_hospital_cert'  => 'ใบ รพ. (เก่า)',
+            'camp_hospital_cert' => 'ใบ รพ. (ค่าย)',
+            'unit_memo'          => 'บันทึกข้อความหน่วย',
+            'military_profile'   => 'ประวัติทหาร',
+            'photos_6'           => 'รูปถ่าย 1.5" (6ใบ)',
+            'form_p25'           => 'ใบนำส่ง (พ.25)',
+        ];
 
-        foreach ($records as $idx =>$dc) {
-            $pt =$dc->patient;
-            $dxRaw = (string) ($dc->diagnosis_text ?? '');
-            $dxLower = mb_strtolower($dxRaw);$isMental = str_contains($dxLower, 'สุขภาพจิต') || str_contains($dxLower, 'จิต') || str_contains($dxLower, 'psych') || str_contains($dxLower, 'depress');
+        $stageRows = [
+            'unit_received'     => 'หน่วย(รับเอกสาร)',
+            'unit_sent'         => 'หน่วย(ส่งเอกสาร)',
+            'med_sent_spn'      => 'เวชกรรม(ส่งเอกสาร ศปน.)',
+            'spn_delivered_sd6' => 'แผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่',
+        ];
 
-            if ($isMental)$mentalCnt++;
-            else $physCnt++;
+        // ฟังก์ชันตรวจกลุ่มโรค (ซิงก์กับหน้า index.blade.php 100%)
+        $checkIsMentalDx = function (?string $dxText): bool {
+            $t = mb_strtolower(trim((string) $dxText));
+            if (str_contains($t, '[ปลดทางกาย]')) return false;
+            if (str_contains($t, '[ปลดทางสุขภาพจิต]')) return true;
+            $keywords = [
+                'จิต', 'ซึมเศร้า', 'เครียด', 'ปรับตัว', 'สติปัญญา', 'สมาธิสั้น', 'ออทิสติก',
+                'สารเสพติด', 'ถอนพิษ', 'ทำร้ายตัวเอง', 'ประสาทหลอน', 'หลงผิด', 'ไบโพลาร์',
+                'อารมณ์สองขั้ว', 'วิตกกังวล', 'แพนิค', 'นอนไม่หลับเรื้อรัง',
+                'psych', 'depress', 'schizo', 'bipolar', 'anxiety', 'adjustment',
+                'mental', 'intellectual', 'autis', 'adhd', 'substance', 'sedative',
+                'hypnotic', 'amphet', 'cannabis', 'alcohol', 'delusion', 'hallucin',
+                'mdd', 'ptsd', 'mania', 'manic', 'panic', 'suicid', 'paranoi', 'retardation',
+            ];
+            foreach ($keywords as $kw) {
+                if (str_contains($t, $kw)) return true;
+            }
+            return (bool) preg_match('/\bf[0-9]{2}(\.[0-9]+)?\b/i', $t);
+        };
 
-            if ($dc->process_status === 'completed')$doneCnt++;
+        // นับจำนวนเอกสารที่ลงวันที่แล้วในแต่ละขั้นตอน (เต็ม 7 รายการ)
+        $countStageFilled = function (array $rowVals) use ($docColumns): int {
+            $cnt = 0;
+            foreach (array_keys($docColumns) as $colKey) {
+                $val = trim((string) ($rowVals[$colKey] ?? ''));
+                if ($val !== '' && $val !== '-') {
+                    $cnt++;
+                }
+            }
+            return $cnt;
+        };
 
-            $cleanDx = trim(str_replace(['[ปลดทางสุขภาพจิต]', '[ปลดทางกาย]'], '', $dxRaw));
+        // ชีตที่ 1: ภาพรวมรายชื่อ + สรุปความคืบหน้า 4 ขั้นตอน
+        $overviewHeaders = [
+            'ลำดับ', 'ยศ ชื่อ-นามสกุล', 'เลข ปชช.', 'HN', 'หน่วยฝึก', 'ผลัด',
+            'ประเภทการนำปลด', 'โรควินิจฉัยนำปลด (Dx.)',
+            'หน่วย(รับ)', 'หน่วย(ส่ง)', 'เวชกรรม(ศปน.)', 'ศปน.(สด.6)',
+            'สถานะเอกสาร', 'วันที่ขึ้นทะเบียน',
+        ];
+        $overviewRows = [];
 
-            $rows[] = [$idx + 1,
-                trim(($pt?->rank ?? '') . ($pt?->first_name ?? '') . ' ' . ($pt?->last_name ?? '')),
+        // ชีตที่ 2: รายละเอียดตารางติดตามเอกสารครบ 4 ขั้นตอน x 7 เอกสาร + หมายเหตุ
+        $detailHeaders = array_merge(
+            ['ลำดับ', 'ยศ ชื่อ-นามสกุล', 'หน่วยฝึก', 'โรควินิจฉัย', 'ขั้นตอน'],
+            array_values($docColumns),
+            ['หมายเหตุ(ครบ)']
+        );
+        $detailRows = [];
+
+        $physCnt       = 0;
+        $mentalCnt     = 0;
+        $spnSentCnt    = 0; // ขั้นที่ 3: เวชกรรมส่ง ศปน. ครบแล้ว
+        $dischargedCnt = 0; // ขั้นที่ 4: ศปน. ส่งมอบ สด.6 แล้ว (ปลดแล้ว)
+
+        foreach ($records as $idx => $dc) {
+            $pt       = $dc->patient;
+            $dxRaw    = (string) ($dc->diagnosis_text ?? '');
+            $isMental = $checkIsMentalDx($dxRaw);
+
+            if ($isMental) {
+                $mentalCnt++;
+            } else {
+                $physCnt++;
+            }
+
+            if ($dc->process_status === 'completed') {
+                $spnSentCnt++;
+            }
+            if ($dc->process_status === 'discharged') {
+                $dischargedCnt++;
+            }
+
+            $cleanDx  = trim(str_replace(['[ปลดทางสุขภาพจิต]', '[ปลดทางกาย]'], '', $dxRaw));
+            $fullName = trim(($pt?->rank ?? '') . ($pt?->first_name ?? '') . ' ' . ($pt?->last_name ?? ''));
+            $unitName = $dc->militaryUnit?->short_name ?? $pt?->militaryUnit?->short_name ?? '-';
+
+            // โหลดตารางเอกสาร (รองรับเคสเก่าที่ยังไม่มีคีย์ spn_delivered_sd6 อย่างปลอดภัย)
+            $matrix = is_array($dc->documents_matrix)
+                ? $dc->documents_matrix
+                : MilitaryDischargeController::defaultMatrix();
+
+            $cntRec  = $countStageFilled((array) ($matrix['unit_received'] ?? []));
+            $cntSent = $countStageFilled((array) ($matrix['unit_sent'] ?? []));
+            $cntSpn  = $countStageFilled((array) ($matrix['med_sent_spn'] ?? []));
+            $cntSd6  = $countStageFilled((array) ($matrix['spn_delivered_sd6'] ?? []));
+
+            // เติมแถวลงชีตที่ 1 (ภาพรวม)
+            $overviewRows[] = [
+                $idx + 1,
+                $fullName,
                 $pt?->cid ?: '-',
                 $pt?->hn ?: '-',
-                $dc->militaryUnit?->short_name ?? $pt?->militaryUnit?->short_name ?? '-',
+                $unitName,
                 $dc->intake_batch ?: ($pt?->intake_batch ?: '-'),
                 $isMental ? 'ปลดทางสุขภาพจิต' : 'ปลดทางกาย',
                 $cleanDx ?: '-',
+                "{$cntRec}/7",
+                "{$cntSent}/7",
+                "{$cntSpn}/7",
+                "{$cntSd6}/7",
                 $statusLabels[$dc->process_status] ?? ($dc->process_status ?: 'กำลังดำเนินการ'),
                 $this->formatThaiDate($dc->created_at),
             ];
+
+            // เติมแถวลงชีตที่ 2 (รายละเอียดครบทั้ง 4 ขั้นตอน)
+            foreach ($stageRows as $stageKey => $stageLabel) {
+                $rowVals    = (array) ($matrix[$stageKey] ?? []);
+                $detailLine = [
+                    $idx + 1,
+                    $fullName,
+                    $unitName,
+                    $cleanDx ?: '-',
+                    $stageLabel,
+                ];
+
+                foreach (array_keys($docColumns) as $colKey) {
+                    $cellVal      = trim((string) ($rowVals[$colKey] ?? ''));
+                    $detailLine[] = $cellVal !== '' ? $cellVal : '-';
+                }
+
+                $remarkVal    = trim((string) ($rowVals['remark'] ?? ''));
+                $detailLine[] = $remarkVal !== '' ? $remarkVal : '-';
+
+                $detailRows[] = $detailLine;
+            }
         }
 
         return [
@@ -607,18 +731,27 @@ class ReportExportController extends Controller
             'printed_at'  => $this->formatThaiDate(now(), true),
             'printed_by'  => auth()->user()->name ?? 'เจ้าหน้าที่',
             'summary'     => [
-                ['label' => 'ยอดนำปลดทั้งหมด', 'value' => count($rows) . ' นาย'],
-                ['label' => 'ปลดทางกาย', 'value' => $physCnt . ' นาย'],
-                ['label' => 'ปลดทางสุขภาพจิต', 'value' => $mentalCnt . ' นาย'],
-                ['label' => 'ปลดประจำการแล้ว', 'value' => $doneCnt . ' นาย'],
+                ['label' => 'ยอดนำปลดทั้งหมด', 'value' => count($overviewRows) . ' นาย'],
+                ['label' => 'ปลดทางกาย / สุขภาพจิต', 'value' => "{$physCnt} / {$mentalCnt} นาย"],
+                ['label' => 'ส่ง ศปน. ครบแล้ว', 'value' => $spnSentCnt . ' นาย'],
+                ['label' => 'ปลดแล้ว (ส่งมอบ สด.6)', 'value' => $dischargedCnt . ' นาย'],
             ],
-            'sheets' => [[
-                'name'    => 'เอกสารนำปลดทหาร',
-                'title'   => 'บัญชีรายชื่อติดตามเอกสารนำปลดทหารกองประจำการ',
-                'headers' => $headers,
-                'rows'    => $rows,
-                'cid_col' => 2,
-            ]],
+            'sheets' => [
+                [
+                    'name'    => 'ภาพรวมเอกสารนำปลด',
+                    'title'   => 'ส่วนที่ 1: บัญชีรายชื่อและสรุปความคืบหน้าเอกสารนำปลดทหาร (ครบ 4 ขั้นตอน)',
+                    'headers' => $overviewHeaders,
+                    'rows'    => $overviewRows,
+                    'cid_col' => 2,
+                ],
+                [
+                    'name'    => 'รายละเอียดเอกสาร 4 ขั้นตอน',
+                    'title'   => 'ส่วนที่ 2: ตารางรายละเอียดวันที่ส่งมอบเอกสารรายขั้นตอน (รวมแผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่)',
+                    'headers' => $detailHeaders,
+                    'rows'    => $detailRows,
+                    'cid_col' => null,
+                ],
+            ],
         ];
     }
 }
