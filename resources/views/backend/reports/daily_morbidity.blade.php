@@ -638,10 +638,10 @@
                                             </div>
                                             <div class="mt-1 flex flex-wrap items-center justify-between gap-1 pl-3.5">
                                                 <span class="text-[11px] font-bold text-indigo-700">Dx. {{ $dcItem['dx'] }}</span>
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white whitespace-nowrap shrink-0">
+                                                {{-- <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white whitespace-nowrap shrink-0">
                                                     <i class="fa-solid fa-circle-check text-[9px]"></i>
                                                     <span>{{ $dcItem['status_label'] ?? 'ปลดทหารเรียบร้อย' }}</span>
-                                                </span>
+                                                </span> --}}
                                             </div>
                                         </div>
                                     @endforeach
@@ -694,10 +694,10 @@
                                             </div>
                                             <div class="mt-1 flex flex-wrap items-center justify-between gap-1 pl-3.5">
                                                 <span class="text-[11px] font-bold text-indigo-700">Dx. {{ $dcItem['dx'] }}</span>
-                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 {{ $statusBadge['cls'] }}">
+                                                {{-- <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 {{ $statusBadge['cls'] }}">
                                                     <i class="fa-solid {{ $statusBadge['icon'] }} text-[9px]"></i>
                                                     <span>{{ $statusText }}</span>
-                                                </span>
+                                                </span> --}}
                                             </div>
                                         </div>
                                     @endforeach
