@@ -541,20 +541,57 @@
                         </tbody>
                     </table>
 
-                    <!-- รายชื่อพลทหารที่ยื่นนำปลด พร้อมป้ายแยก ปลดทางกาย / ปลดทางสุขภาพจิต -->
+                    <!-- รายชื่อพลทหารที่ยื่นนำปลด พร้อมป้ายแยก ปลดทางกาย / ปลดทางสุขภาพจิต และป้ายสถานะเด่นชัด -->
                     @if($safeDcList->count() > 0)
-                        <div class="p-3 bg-white rounded-xl border border-teal-200 space-y-2">
+                        <div class="p-2.5 bg-white rounded-xl border border-teal-200 space-y-2">
                             @foreach($safeDcList as $dcItem)
-                                <div class="text-xs font-bold text-slate-800 leading-snug border-b border-slate-100 last:border-0 pb-1.5 last:pb-0">
-                                    <div class="flex flex-wrap items-center justify-between gap-1">
-                                        <span>- {{ $dcItem['full_name'] }} <span class="text-slate-500">({{ $dcItem['unit_name'] }})</span></span>
-                                        <span class="px-2 py-0.5 rounded text-[10px] font-black border {{ $dcItem['discharge_group'] === 'mental' ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-teal-100 text-teal-800 border-teal-300' }}">
+                                @php
+                                    $isDone     = !empty($dcItem['is_completed']);
+                                    $statusText = $dcItem['status_label'] ?? 'กำลังดำเนินการ';
+                                    $isWaitNote = !$isDone && str_contains($statusText, 'รอลงหมายเหตุ');
+                                    $isMental   = ($dcItem['discharge_group'] ?? '') === 'mental';
+
+                                    // แถบสีด้านซ้าย + พื้นหลังอ่อน แยกกลุ่มที่ปลดแล้วออกจากกำลังดำเนินการ
+                                    $rowStyle = $isDone
+                                        ? 'border-l-4 border-l-emerald-500 bg-emerald-50/40 border-emerald-200/80'
+                                        : ($isWaitNote
+                                            ? 'border-l-4 border-l-sky-500 bg-sky-50/40 border-sky-200/80'
+                                            : 'border-l-4 border-l-amber-400 bg-slate-50/40 border-slate-200/80');
+
+                                    // ป้ายสถานะเด่นชัดพร้อมไอคอน (ไม่หมุนเพื่อให้แคปภาพ JPG คมชัด)
+                                    $statusBadge = $isDone
+                                        ? ['cls' => 'bg-emerald-600 text-white border-emerald-600 shadow-sm', 'icon' => 'fa-circle-check']
+                                        : ($isWaitNote
+                                            ? ['cls' => 'bg-sky-100 text-sky-800 border-sky-300', 'icon' => 'fa-pen-to-square']
+                                            : ['cls' => 'bg-amber-100 text-amber-800 border-amber-300', 'icon' => 'fa-clock']);
+
+                                    // ป้ายประเภทการปลด (กาย / สุขภาพจิต)
+                                    $groupBadgeCls = $isMental
+                                        ? 'bg-purple-100 text-purple-800 border-purple-300'
+                                        : 'bg-teal-100 text-teal-800 border-teal-300';
+                                @endphp
+
+                                <div class="px-2.5 py-2 rounded-lg border {{ $rowStyle }} text-xs font-bold text-slate-800 leading-snug">
+                                    {{-- แถวที่ 1: ชื่อ-สกุล + หน่วยฝึก และป้ายประเภทการปลด (ล็อกชิดขวาไม่ตกบรรทัด) --}}
+                                    <div class="flex items-start justify-between gap-2">
+                                        <span class="min-w-0">
+                                            - {{ $dcItem['full_name'] }}
+                                            <span class="text-slate-500 font-semibold">({{ $dcItem['unit_name'] }})</span>
+                                        </span>
+                                        <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-black border {{ $groupBadgeCls }}">
                                             {{ $dcItem['group_label'] }}
                                         </span>
                                     </div>
-                                    <div class="text-indigo-700 mt-0.5 pl-2">
-                                        Dx. {{ $dcItem['dx'] }}
-                                        <span class="text-[10px] text-slate-500 font-semibold ml-1">[{{ $dcItem['status_label'] }}]</span>
+
+                                    {{-- แถวที่ 2: โรควินิจฉัย (Dx.) และป้ายสถานะเด่นชัด --}}
+                                    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 pl-2">
+                                        <span class="text-indigo-700">
+                                            Dx. {{ $dcItem['dx'] }}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 {{ $statusBadge['cls'] }}">
+                                            <i class="fa-solid {{ $statusBadge['icon'] }} text-[9px]"></i>
+                                            <span>{{ $statusText }}</span>
+                                        </span>
                                     </div>
                                 </div>
                             @endforeach
