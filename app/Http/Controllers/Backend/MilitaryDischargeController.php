@@ -63,8 +63,13 @@ class MilitaryDischargeController extends Controller
         }
         $allInBatch = $allInBatchQuery->get();
 
+        $mentalTotal   = $allInBatch->filter(fn ($dc) => self::isMentalDiagnosis($dc->diagnosis_text))->count();
+        $physicalTotal = $allInBatch->count() - $mentalTotal;
+
         $summary = [
             'total'      => $allInBatch->count(),
+            'physical'   => $physicalTotal,
+            'mental'     => $mentalTotal,
             'preparing'  => $allInBatch->where('process_status', 'preparing')->count(),
             'unit_sent'  => $allInBatch->where('process_status', 'unit_sent')->count(),
             'completed'  => $allInBatch->where('process_status', 'completed')->count(),
@@ -187,5 +192,31 @@ class MilitaryDischargeController extends Controller
         $sd6Remark = trim((string) ($matrix['spn_delivered_sd6']['remark'] ?? ''));
 
         return $sd6Remark !== '' && $sd6Remark !== '-';
+    }
+
+    /**
+     * ตรวจสอบกลุ่มโรคเพื่อแยก "ปลดทางสุขภาพจิต" vs "ปลดทางกาย" (ใช้เงื่อนไขเดียวกับหน้ารายงานประจำวัน)
+     */
+    public static function isMentalDiagnosis(?string $dxText): bool
+    {
+        $t = mb_strtolower(trim((string) $dxText));
+        if (str_contains($t, '[ปลดทางกาย]')) return false;
+        if (str_contains($t, '[ปลดทางสุขภาพจิต]')) return true;
+
+        $keywords = [
+            'จิต', 'ซึมเศร้า', 'เครียด', 'ปรับตัว', 'สติปัญญา', 'สมาธิสั้น', 'ออทิสติก',
+            'สารเสพติด', 'ถอนพิษ', 'ทำร้ายตัวเอง', 'ประสาทหลอน', 'หลงผิด', 'ไบโพลาร์',
+            'อารมณ์สองขั้ว', 'วิตกกังวล', 'แพนิค', 'นอนไม่หลับเรื้อรัง',
+            'psych', 'depress', 'schizo', 'bipolar', 'anxiety', 'adjustment',
+            'mental', 'intellectual', 'autis', 'adhd', 'substance', 'sedative',
+            'hypnotic', 'amphet', 'cannabis', 'alcohol', 'delusion', 'hallucin',
+            'mdd', 'ptsd', 'mania', 'manic', 'panic', 'suicid', 'paranoi', 'retardation',
+        ];
+
+        foreach ($keywords as $kw) {
+            if (str_contains($t, $kw)) return true;
+        }
+
+        return (bool) preg_match('/\bf[0-9]{2}(\.[0-9]+)?\b/i', $t);
     }
 }
