@@ -78,7 +78,7 @@
                 class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-teal-400 flex items-center justify-between text-left transition-all">
             <div>
                 <p class="text-[11px] font-bold text-teal-600 uppercase">ปลดทางกาย</p>
-                <h3 class="text-2xl font-black text-teal-700 mt-0.5">{{ number_format($physicalCountTotal) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
+                <h3 class="text-2xl font-black text-teal-700 mt-0.5">{{ number_format($summary['physical'] ?? 0) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
             </div>
             <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-stethoscope"></i></div>
         </button>
@@ -88,7 +88,7 @@
                 class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-purple-400 flex items-center justify-between text-left transition-all">
             <div>
                 <p class="text-[11px] font-bold text-purple-600 uppercase">ปลดสุขภาพจิต</p>
-                <h3 class="text-2xl font-black text-purple-700 mt-0.5">{{ number_format($mentalCountTotal) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
+                <h3 class="text-2xl font-black text-purple-700 mt-0.5">{{ number_format($summary['mental'] ?? 0) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
             </div>
             <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-brain"></i></div>
         </button>
@@ -111,23 +111,31 @@
             <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-paper-plane"></i></div>
         </a>
 
-        <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'completed']) }}"
-           class="bg-white p-4 rounded-2xl shadow-sm border {{ $statusFilter === 'completed' ? 'border-cyan-400 ring-2 ring-cyan-500/10' : 'border-slate-200 hover:border-cyan-300' }} flex items-center justify-between transition-all">
-            <div>
-                <p class="text-[11px] font-bold text-cyan-600 uppercase">3. ส่ง ศปน. ครบ</p>
-                <h3 class="text-2xl font-black text-cyan-600 mt-0.5">{{ number_format($summary['completed']) }} <span class="text-xs font-medium text-slate-400">นาย</span></h3>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center text-lg shrink-0"><i class="fa-solid fa-file-circle-check"></i></div>
-        </a>
+        {{-- การ์ดที่ 6 (ยุบรวม): แสดงยอด "ปลดแล้ว (สด.6)" เป็นหลัก + ป้ายย่อย "รอ สด.6 (ส่ง ศปน.)" ด้านล่าง --}}
+        <div class="bg-emerald-50/70 p-4 rounded-2xl shadow-sm border-2 {{ in_array($statusFilter, ['discharged', 'completed'], true) ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-emerald-200 hover:border-emerald-400' }} flex items-center justify-between gap-2 transition-all">
+            <div class="min-w-0">
+                <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'discharged']) }}"
+                   class="block group">
+                    <p class="text-[11px] font-black text-emerald-700 uppercase truncate group-hover:underline">ปลดแล้ว (สด.6)</p>
+                    <h3 class="text-2xl font-black text-emerald-600 mt-0.5 leading-none">
+                        {{ number_format($summary['discharged'] ?? 0) }} <span class="text-xs font-medium text-emerald-600/70">นาย</span>
+                    </h3>
+                </a>
 
-        <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'discharged']) }}"
-           class="bg-emerald-50/70 p-4 rounded-2xl shadow-sm border-2 {{ $statusFilter === 'discharged' ? 'border-emerald-500 ring-2 ring-emerald-500/20' : 'border-emerald-200 hover:border-emerald-400' }} flex items-center justify-between transition-all">
-            <div>
-                <p class="text-[11px] font-black text-emerald-700 uppercase">4. ปลดแล้ว (สด.6)</p>
-                <h3 class="text-2xl font-black text-emerald-600 mt-0.5">{{ number_format($summary['discharged'] ?? 0) }} <span class="text-xs font-medium text-emerald-600/70">นาย</span></h3>
+                <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'completed']) }}"
+                   title="คลิกเพื่อกรองดูเคสที่เวชกรรมส่ง ศปน. แล้ว รอรับ สด.6"
+                   class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors {{ ($summary['completed'] ?? 0) > 0 ? 'bg-cyan-100/90 text-cyan-800 border-cyan-300 hover:bg-cyan-200' : 'bg-white/80 text-slate-400 border-slate-200 hover:text-cyan-700 hover:border-cyan-300' }}">
+                    <span>รอ สด.6 (ศปน.):</span>
+                    <span>{{ number_format($summary['completed'] ?? 0) }}</span>
+                </a>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0"><i class="fa-solid fa-circle-check"></i></div>
-        </a>
+
+            <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch, 'status' => 'discharged']) }}"
+               class="w-10 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center text-lg shadow-sm shrink-0 transition-colors"
+               title="ดูรายชื่อที่ปลดแล้วทั้งหมด">
+                <i class="fa-solid fa-circle-check"></i>
+            </a>
+        </div>
     </div>
 
     <!-- 🌟 2. แถบตัวกรอง ค้นหาสด และปุ่มจัดการ -->
@@ -763,14 +771,38 @@
         });
     }
 
+    const hasActiveStatusFilter = @json(!empty($statusFilter));
+    const resetStatusBaseUrl    = @json(route('backend.military_discharges.index', ['intake_batch' => $selectedBatch]));
+
     function setGroupFilterFromCard(groupValue, e = null) {
+        if (groupValue === 'all') return;
+        if (e) e.preventDefault();
+
+        // หากกำลังกรองสถานะอยู่ (เช่น เตรียมเอกสาร) ให้ล้างตัวกรองสถานะแล้วเปิดดูยอดรวมของกลุ่มนั้นทันที
+        if (hasActiveStatusFilter) {
+            const url = new URL(resetStatusBaseUrl, window.location.origin);
+            url.searchParams.set('group', groupValue);
+            window.location.href = url.toString();
+            return;
+        }
+
         const selectEl = document.getElementById('filter_dc_group');
-        if (selectEl && groupValue !== 'all') {
-            if (e) e.preventDefault();
+        if (selectEl) {
             selectEl.value = groupValue;
             filterDischargeCardsClient();
         }
     }
+
+    // อ่านค่า ?group=physical หรือ ?group=mental จาก URL อัตโนมัติหลังเปลี่ยนหน้า
+    document.addEventListener('DOMContentLoaded', function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const initGroup = urlParams.get('group');
+        const selectEl  = document.getElementById('filter_dc_group');
+        if (initGroup && selectEl && ['physical', 'mental'].includes(initGroup)) {
+            selectEl.value = initGroup;
+            filterDischargeCardsClient();
+        }
+    });
 
     // วิเคราะห์ชื่อโรคเพื่อสลับ Radio "ปลดทางกาย / ปลดทางสุขภาพจิต" อัตโนมัติขณะพิมพ์
     function autoDetectMentalRadio(dxText, radioName) {
