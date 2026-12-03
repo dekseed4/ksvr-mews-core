@@ -301,6 +301,7 @@ class RecruitMorbidityReportController extends Controller
 
         // =====================================================================
         // 🎖️ หมวดที่ 5: ตารางการนำปลดทหารใหม่ (แยก "ปลดทางกาย" กับ "ปลดทางสุขภาพจิต")
+        // เงื่อนไข "ปลดแล้ว": เลือกสถานะข้อ 4 (discharged) + บันทึกช่อง หมายเหตุ(ครบ) แถว ศปน. ส่งมอบ สด.6
         // =====================================================================
         $dischargeTable = [];
         $dischargeList  = collect();
@@ -320,15 +321,16 @@ class RecruitMorbidityReportController extends Controller
             $allDischarges = $dcQuery->orderBy('id', 'asc')->get();
 
             foreach ($allDischarges as $dc) {
-                $dc->resolved_unit_id = $dc->military_unit_id ?? $dc->patient->military_unit_id ?? $defaultUnitId;
-                $dc->discharge_group  = $this->isPsychiatricDiagnosis($dc->diagnosis_text, $dc->patient_id) ? 'mental' : 'physical';
+                $dc->resolved_unit_id    = $dc->military_unit_id ?? $dc->patient->military_unit_id ?? $defaultUnitId;
+                $dc->discharge_group     = $this->isPsychiatricDiagnosis($dc->diagnosis_text, $dc->patient_id) ? 'mental' : 'physical';
+                $dc->is_fully_discharged = MilitaryDischargeController::isFullyDischarged($dc);
             }
 
             $dischargeSummary['physical_total'] = $allDischarges->where('discharge_group', 'physical')->count();
             $dischargeSummary['mental_total']   = $allDischarges->where('discharge_group', 'mental')->count();
             $dischargeSummary['grand_total']    = $allDischarges->count();
-            $dischargeSummary['completed']      = $allDischarges->where('process_status', 'completed')->count();
-            $dischargeSummary['in_progress']    = $allDischarges->where('process_status', '!=', 'completed')->count();
+            $dischargeSummary['completed']      = $allDischarges->where('is_fully_discharged', true)->count();
+            $dischargeSummary['in_progress']    = $allDischarges->where('is_fully_discharged', false)->count();
 
             foreach ($units as $u) {
                 $uDc = $allDischarges->where('resolved_unit_id', $u->id);
@@ -340,8 +342,8 @@ class RecruitMorbidityReportController extends Controller
                     'physical_count' => $physCount,
                     'mental_count'   => $mentalCount,
                     'total_count'    => $physCount + $mentalCount,
-                    'in_progress'    => $uDc->where('process_status', '!=', 'completed')->count(),
-                    'completed'      => $uDc->where('process_status', 'completed')->count(),
+                    'in_progress'    => $uDc->where('is_fully_discharged', false)->count(),
+                    'completed'      => $uDc->where('is_fully_discharged', true)->count(),
                 ];
             }
 
@@ -349,6 +351,15 @@ class RecruitMorbidityReportController extends Controller
                 $p = $dc->patient;
                 $uShort = $dc->militaryUnit->short_name ?? $p->militaryUnit->short_name ?? '-';
                 $cleanDx = str_replace(['[ปลดทางสุขภาพจิต]', '[ปลดทางกาย]'], '', (string) $dc->diagnosis_text);
+
+                if ($dc->is_fully_discharged) {
+                    $statusLabel = 'ปลดทหารเรียบร้อย';
+                } elseif ($dc->process_status === 'discharged') {
+                    $statusLabel = 'รอลงหมายเหตุ สด.6';
+                } else {
+                    $statusLabel = 'กำลังดำเนินการ';
+                }
+
                 return [
                     'id'              => $dc->id,
                     'patient_id'      => $dc->patient_id,
@@ -357,8 +368,8 @@ class RecruitMorbidityReportController extends Controller
                     'dx'              => trim($cleanDx) ?: 'ไม่ระบุ Dx.',
                     'discharge_group' => $dc->discharge_group,
                     'group_label'     => $dc->discharge_group === 'mental' ? 'ปลดทางสุขภาพจิต' : 'ปลดทางกาย',
-                    'status_label'    => $dc->process_status === 'completed' ? 'ปลดแล้ว' : 'กำลังดำเนินการ',
-                    'is_completed'    => $dc->process_status === 'completed',
+                    'status_label'    => $statusLabel,
+                    'is_completed'    => $dc->is_fully_discharged,
                 ];
             })->values();
         }

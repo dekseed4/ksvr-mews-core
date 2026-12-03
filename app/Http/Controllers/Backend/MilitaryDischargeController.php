@@ -68,7 +68,7 @@ class MilitaryDischargeController extends Controller
             'preparing'  => $allInBatch->where('process_status', 'preparing')->count(),
             'unit_sent'  => $allInBatch->where('process_status', 'unit_sent')->count(),
             'completed'  => $allInBatch->where('process_status', 'completed')->count(),
-            'discharged' => $allInBatch->where('process_status', 'discharged')->count(),
+            'discharged' => $allInBatch->filter(fn ($dc) => self::isFullyDischarged($dc))->count(),
         ];
 
         // ดึงรายชื่อพลทหารในผลัดสำหรับค้นหาเพื่อเพิ่มเคสนำปลด
@@ -149,11 +149,16 @@ class MilitaryDischargeController extends Controller
             'unit_coordinator'     => $request->unit_coordinator,
         ]);
 
-        $msg = $request->process_status === 'discharged'
-            ? 'บันทึกเรียบร้อยแล้ว! อัปเดตสถานะเป็น "ปลดแล้ว (ศปน. ส่งมอบ สด.6)"'
-            : 'บันทึกการอัปเดตตารางเอกสารนำปลดทหารเรียบร้อยแล้ว!';
+        if (self::isFullyDischarged($discharge)) {
+            $msg = 'บันทึกเรียบร้อยแล้ว! อัปเดตสถานะเป็น "ปลดทหารเรียบร้อย" และซิงก์ยอดเข้าหน้ารายงานประจำวันแล้ว';
+        } elseif ($request->process_status === 'discharged') {
+            $msg = 'บันทึกสถานะข้อ 4 แล้ว แต่ยังไม่นับยอด "ปลดแล้ว" ในรายงานประจำวัน กรุณากรอกข้อมูลในช่อง "หมายเหตุ(ครบ)" ของแถว แผนก ศปน. ส่งมอบ สด.6 ด้วยครับ';
+        } else {
+            $msg = 'บันทึกการอัปเดตตารางเอกสารนำปลดทหารเรียบร้อยแล้ว!';
+        }
 
         return back()->with('success', $msg);
+
     }
 
     public function destroy($id)
@@ -162,5 +167,25 @@ class MilitaryDischargeController extends Controller
         $discharge->delete();
 
         return back()->with('success', 'ลบรายการออกจากทะเบียนนำปลดทหารเรียบร้อยแล้ว');
+    }
+
+    /**
+     * ตรวจสอบเงื่อนไข "ปลดทหารเรียบร้อย":
+     * 1) สถานะภาพรวมเลือกเป็นข้อ 4 (discharged: แผนก ศปน. ส่งมอบ สด.6 ให้หน่วยฝึกทหารใหม่)
+     * 2) มีการบันทึกข้อความ/วันที่ในช่อง "หมายเหตุ(ครบ)" ของแถว spn_delivered_sd6 (ไม่ใช่ค่าว่างหรือ "-")
+     */
+    public static function isFullyDischarged(MilitaryDischarge $discharge): bool
+    {
+        if ($discharge->process_status !== 'discharged') {
+            return false;
+        }
+
+        $matrix = is_array($discharge->documents_matrix)
+            ? $discharge->documents_matrix
+            : (is_string($discharge->documents_matrix) ? (json_decode($discharge->documents_matrix, true) ?: []) : []);
+
+        $sd6Remark = trim((string) ($matrix['spn_delivered_sd6']['remark'] ?? ''));
+
+        return $sd6Remark !== '' && $sd6Remark !== '-';
     }
 }

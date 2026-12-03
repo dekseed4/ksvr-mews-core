@@ -663,7 +663,7 @@ class ReportExportController extends Controller
             if ($dc->process_status === 'completed') {
                 $spnSentCnt++;
             }
-            if ($dc->process_status === 'discharged') {
+            if (MilitaryDischargeController::isFullyDischarged($dc)) {
                 $dischargedCnt++;
             }
 
