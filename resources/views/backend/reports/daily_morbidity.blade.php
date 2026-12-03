@@ -492,117 +492,228 @@
                     </div>
                 </div>
 
-                <!-- 🎖️ กล่องขวาล่าง: ตารางการนำปลด (ตัวเลขตัวหนาทั้งหมด) -->
-                @php
-                    $safeDcSummary = $dischargeSummary ?? ['physical_total' => 0, 'mental_total' => 0, 'grand_total' => 0, 'completed' => 0, 'in_progress' => 0];
-                    $safeDcTable   = $dischargeTable ?? [];
-                    $safeDcList    = $dischargeList ?? collect();
-                @endphp
-                <div class="bg-[#eef7f4] p-4 rounded-xl border border-teal-300 shadow-sm space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="inline-block bg-[#a2c4c9] text-slate-900 font-black text-sm px-4 py-1.5 rounded-lg border border-teal-400">
-                            ตารางการนำปลด
-                        </div>
-                        <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch]) }}" class="text-[11px] font-bold text-teal-800 hover:underline print:hidden">
-                            <i class="fa-solid fa-folder-open mr-1"></i>ดูทะเบียนนำปลด ({{ $safeDcSummary['grand_total'] }})
-                        </a>
+            </div>
+
+        </div>
+        <!-- ===================================================================== -->
+        <!-- 🎖️ โซนเต็มความกว้างด้านล่าง: ตารางการนำปลด + รายชื่อแบบ 2 คอลัมน์กระชับ -->
+        <!-- ===================================================================== -->
+        @php
+            $safeDcSummary = $dischargeSummary ?? ['physical_total' => 0, 'mental_total' => 0, 'grand_total' => 0, 'completed' => 0, 'in_progress' => 0];
+            $safeDcTable   = $dischargeTable ?? [];
+            $safeDcList    = collect($dischargeList ?? []);
+
+            $dcDoneList    = $safeDcList->filter(fn ($item) => !empty($item['is_completed']))->values();
+            $dcPendingList = $safeDcList->filter(fn ($item) => empty($item['is_completed']))->values();
+
+            $dcTotalCount   = (int) ($safeDcSummary['grand_total'] ?? $safeDcList->count());
+            $dcDoneCount    = (int) ($safeDcSummary['completed'] ?? $dcDoneList->count());
+            $dcPendingCount = max(0, $dcTotalCount - $dcDoneCount);
+            $dcDonePercent  = $dcTotalCount > 0 ? round(($dcDoneCount / $dcTotalCount) * 100) : 0;
+        @endphp
+
+        <div class="mt-5 bg-[#eef7f4] p-4 rounded-xl border border-teal-300 shadow-sm space-y-3.5">
+            {{-- หัวข้อโซน + สรุปย่อยแบบ Pill + ปุ่มไปหน้าทะเบียนนำปลด --}}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-block bg-[#a2c4c9] text-slate-900 font-black text-sm px-4 py-1.5 rounded-lg border border-teal-400">
+                        ตารางการนำปลด
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-white border border-teal-200 text-xs font-bold text-slate-700">
+                        รวม <span class="text-slate-900 font-black">{{ $dcTotalCount }}</span> นาย
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">
+                        <i class="fa-solid fa-circle-check text-[10px] mr-1"></i>ปลดแล้ว {{ $dcDoneCount }} นาย
+                    </span>
+                    @if($dcPendingCount > 0)
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold">
+                            <i class="fa-solid fa-clock text-[10px] mr-1"></i>กำลังดำเนินการ {{ $dcPendingCount }} นาย
+                        </span>
+                    @endif
+                </div>
+
+                <a href="{{ route('backend.military_discharges.index', ['intake_batch' => $selectedBatch]) }}"
+                   class="text-xs font-bold text-teal-800 bg-white hover:bg-teal-50 px-3 py-1.5 rounded-lg border border-teal-300 transition-colors print:hidden">
+                    <i class="fa-solid fa-folder-open mr-1"></i>ดูทะเบียนนำปลด ({{ $dcTotalCount }})
+                </a>
+            </div>
+
+            {{-- เนื้อหาแบ่งซ้าย (4 ส่วน: ตารางสรุป + Progress) และ ขวา (8 ส่วน: รายชื่อ 2 คอลัมน์) --}}
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+                {{-- ฝั่งซ้าย: ตารางสรุปยอดการนำปลด + แถบความคืบหน้า --}}
+                <div class="xl:col-span-4 space-y-3">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-center border-collapse border border-black bg-white font-bold">
+                            <thead>
+                                <tr class="font-bold">
+                                    <th rowspan="2" class="border border-black bg-[#ffe699] p-1.5 align-middle">หน่วยฝึก</th>
+                                    <th colspan="2" class="border border-black bg-[#a2c4c9] p-1.5">ประเภทการนำปลด (นาย)</th>
+                                    <th rowspan="2" class="border border-black bg-[#ffe699] p-1.5 align-middle">รวม</th>
+                                    <th rowspan="2" class="border border-black bg-[#e2efda] p-1.5 align-middle">ปลดแล้ว</th>
+                                </tr>
+                                <tr class="font-bold">
+                                    <th class="border border-black bg-[#d0e0e3] p-1">ปลดทางกาย</th>
+                                    <th class="border border-black bg-[#d9d2e9] p-1">ปลดทางสุขภาพจิต</th>
+                                </tr>
+                            </thead>
+                            <tbody class="font-bold">
+                                @foreach($safeDcTable as $dRow)
+                                    <tr>
+                                        <td class="border border-black font-bold p-1.5 bg-[#fce4d6]">{{ $dRow['unit_name'] }}</td>
+                                        <td class="border border-black bg-white font-bold text-teal-900 p-1.5">{{ $dRow['physical_count'] ?: '-' }}</td>
+                                        <td class="border border-black bg-white font-bold text-purple-900 p-1.5">{{ $dRow['mental_count'] ?: '-' }}</td>
+                                        <td class="border border-black bg-[#fff2cc] font-black p-1.5">{{ $dRow['total_count'] ?: '-' }}</td>
+                                        <td class="border border-black bg-[#e2efda] font-bold p-1.5">{{ $dRow['completed'] ?: '-' }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr class="font-black">
+                                    <td class="border border-black bg-[#ffe699] p-1.5">รวมทั้งหมด</td>
+                                    <td class="border border-black bg-[#d0e0e3] p-1.5 text-teal-950">{{ $safeDcSummary['physical_total'] }}</td>
+                                    <td class="border border-black bg-[#d9d2e9] p-1.5 text-purple-950">{{ $safeDcSummary['mental_total'] }}</td>
+                                    <td class="border border-black bg-[#ffc000] p-1.5">{{ $safeDcSummary['grand_total'] }}</td>
+                                    <td class="border border-black bg-[#c5e0b4] p-1.5">{{ $safeDcSummary['completed'] }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
 
-                    <table class="w-full text-xs text-center border-collapse border border-black bg-white font-bold">
-                        <thead>
-                            <tr class="font-bold">
-                                <th rowspan="2" class="border border-black bg-[#ffe699] p-1.5 align-middle">หน่วยฝึก</th>
-                                <th colspan="2" class="border border-black bg-[#a2c4c9] p-1.5">ประเภทการนำปลด (นาย)</th>
-                                <th rowspan="2" class="border border-black bg-[#ffe699] p-1.5 align-middle">รวม</th>
-                                <th rowspan="2" class="border border-black bg-[#e2efda] p-1.5 align-middle">ปลดแล้ว</th>
-                            </tr>
-                            <tr class="font-bold">
-                                <th class="border border-black bg-[#d0e0e3] p-1">ปลดทางกาย</th>
-                                <th class="border border-black bg-[#d9d2e9] p-1">ปลดทางสุขภาพจิต</th>
-                            </tr>
-                        </thead>
-                        <tbody class="font-bold">
-                            @foreach($safeDcTable as $dRow)
-                                <tr>
-                                    <td class="border border-black font-bold p-1.5 bg-[#fce4d6]">{{ $dRow['unit_name'] }}</td>
-                                    <td class="border border-black bg-white font-bold text-teal-900 p-1.5">{{ $dRow['physical_count'] ?: '-' }}</td>
-                                    <td class="border border-black bg-white font-bold text-purple-900 p-1.5">{{ $dRow['mental_count'] ?: '-' }}</td>
-                                    <td class="border border-black bg-[#fff2cc] font-black p-1.5">{{ $dRow['total_count'] ?: '-' }}</td>
-                                    <td class="border border-black bg-[#e2efda] font-bold p-1.5">{{ $dRow['completed'] ?: '-' }}</td>
-                                </tr>
-                            @endforeach
-                            <tr class="font-black">
-                                <td class="border border-black bg-[#ffe699] p-1.5">รวมทั้งหมด</td>
-                                <td class="border border-black bg-[#d0e0e3] p-1.5 text-teal-950">{{ $safeDcSummary['physical_total'] }}</td>
-                                <td class="border border-black bg-[#d9d2e9] p-1.5 text-purple-950">{{ $safeDcSummary['mental_total'] }}</td>
-                                <td class="border border-black bg-[#ffc000] p-1.5">{{ $safeDcSummary['grand_total'] }}</td>
-                                <td class="border border-black bg-[#c5e0b4] p-1.5">{{ $safeDcSummary['completed'] }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    {{-- กล่องสรุปความคืบหน้าการนำปลด --}}
+                    <div class="p-3 bg-white rounded-xl border border-teal-200 space-y-2">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span class="text-slate-600">ความคืบหน้าการปลดประจำการ (สด.6)</span>
+                            <span class="text-emerald-700 font-black">{{ $dcDonePercent }}%</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                            <div class="h-full bg-emerald-500 rounded-full" style="width: {{ $dcDonePercent }}%"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-1 text-[11px] font-bold">
+                            <div class="px-2.5 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-between">
+                                <span>ปลดทางกาย</span>
+                                <span class="font-black">{{ $safeDcSummary['physical_total'] }} นาย</span>
+                            </div>
+                            <div class="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 flex items-center justify-between">
+                                <span>ปลดสุขภาพจิต</span>
+                                <span class="font-black">{{ $safeDcSummary['mental_total'] }} นาย</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                    <!-- รายชื่อพลทหารที่ยื่นนำปลด พร้อมป้ายแยก ปลดทางกาย / ปลดทางสุขภาพจิต และป้ายสถานะเด่นชัด -->
+                {{-- ฝั่งขวา: รายชื่อพลทหารแบบการ์ดกระชับ 2 คอลัมน์ แยกกลุ่มสถานะชัดเจน --}}
+                <div class="xl:col-span-8 space-y-3">
                     @if($safeDcList->count() > 0)
-                        <div class="p-2.5 bg-white rounded-xl border border-teal-200 space-y-2">
-                            @foreach($safeDcList as $dcItem)
-                                @php
-                                    $isDone     = !empty($dcItem['is_completed']);
-                                    $statusText = $dcItem['status_label'] ?? 'กำลังดำเนินการ';
-                                    $isWaitNote = !$isDone && str_contains($statusText, 'รอลงหมายเหตุ');
-                                    $isMental   = ($dcItem['discharge_group'] ?? '') === 'mental';
 
-                                    // แถบสีด้านซ้าย + พื้นหลังอ่อน แยกกลุ่มที่ปลดแล้วออกจากกำลังดำเนินการ
-                                    $rowStyle = $isDone
-                                        ? 'border-l-4 border-l-emerald-500 bg-emerald-50/40 border-emerald-200/80'
-                                        : ($isWaitNote
-                                            ? 'border-l-4 border-l-sky-500 bg-sky-50/40 border-sky-200/80'
-                                            : 'border-l-4 border-l-amber-400 bg-slate-50/40 border-slate-200/80');
-
-                                    // ป้ายสถานะเด่นชัดพร้อมไอคอน (ไม่หมุนเพื่อให้แคปภาพ JPG คมชัด)
-                                    $statusBadge = $isDone
-                                        ? ['cls' => 'bg-emerald-600 text-white border-emerald-600 shadow-sm', 'icon' => 'fa-circle-check']
-                                        : ($isWaitNote
-                                            ? ['cls' => 'bg-sky-100 text-sky-800 border-sky-300', 'icon' => 'fa-pen-to-square']
-                                            : ['cls' => 'bg-amber-100 text-amber-800 border-amber-300', 'icon' => 'fa-clock']);
-
-                                    // ป้ายประเภทการปลด (กาย / สุขภาพจิต)
-                                    $groupBadgeCls = $isMental
-                                        ? 'bg-purple-100 text-purple-800 border-purple-300'
-                                        : 'bg-teal-100 text-teal-800 border-teal-300';
-                                @endphp
-
-                                <div class="px-2.5 py-2 rounded-lg border {{ $rowStyle }} text-xs font-bold text-slate-800 leading-snug">
-                                    {{-- แถวที่ 1: ชื่อ-สกุล + หน่วยฝึก และป้ายประเภทการปลด (ล็อกชิดขวาไม่ตกบรรทัด) --}}
-                                    <div class="flex items-start justify-between gap-2">
-                                        <span class="min-w-0">
-                                            - {{ $dcItem['full_name'] }}
-                                            <span class="text-slate-500 font-semibold">({{ $dcItem['unit_name'] }})</span>
-                                        </span>
-                                        <span class="shrink-0 whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-black border {{ $groupBadgeCls }}">
-                                            {{ $dcItem['group_label'] }}
-                                        </span>
-                                    </div>
-
-                                    {{-- แถวที่ 2: โรควินิจฉัย (Dx.) และป้ายสถานะเด่นชัด --}}
-                                    <div class="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 pl-2">
-                                        <span class="text-indigo-700">
-                                            Dx. {{ $dcItem['dx'] }}
-                                        </span>
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 {{ $statusBadge['cls'] }}">
-                                            <i class="fa-solid {{ $statusBadge['icon'] }} text-[9px]"></i>
-                                            <span>{{ $statusText }}</span>
-                                        </span>
-                                    </div>
+                        {{-- กลุ่มที่ 1: ปลดทหารเรียบร้อยแล้ว --}}
+                        @if($dcDoneList->count() > 0)
+                            <div class="bg-white p-3 rounded-xl border border-emerald-200 space-y-2">
+                                <div class="flex items-center justify-between border-b border-emerald-100 pb-1.5">
+                                    <span class="text-xs font-black text-emerald-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                        ปลดทหารเรียบร้อยแล้ว ({{ $dcDoneList->count() }} นาย)
+                                    </span>
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                        ศปน. ส่งมอบ สด.6 ครบแล้ว
+                                    </span>
                                 </div>
-                            @endforeach
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    @foreach($dcDoneList as $idx => $dcItem)
+                                        @php
+                                            $isMental = ($dcItem['discharge_group'] ?? '') === 'mental';
+                                            $groupBadgeCls = $isMental
+                                                ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                                : 'bg-teal-50 text-teal-800 border-teal-200';
+                                        @endphp
+                                        <div class="px-2.5 py-1.5 rounded-lg border border-emerald-200/80 border-l-4 border-l-emerald-500 bg-emerald-50/35 text-xs font-bold text-slate-800 leading-snug">
+                                            <div class="flex items-start justify-between gap-1.5">
+                                                <span class="min-w-0">
+                                                    <span class="text-emerald-700 font-black">{{ $idx + 1 }}.</span>
+                                                    {{ $dcItem['full_name'] }}
+                                                    <span class="text-slate-500 font-semibold text-[11px]">({{ $dcItem['unit_name'] }})</span>
+                                                </span>
+                                                <span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-black border {{ $groupBadgeCls }}">
+                                                    {{ $dcItem['group_label'] }}
+                                                </span>
+                                            </div>
+                                            <div class="mt-1 flex flex-wrap items-center justify-between gap-1 pl-3.5">
+                                                <span class="text-[11px] font-bold text-indigo-700">Dx. {{ $dcItem['dx'] }}</span>
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white whitespace-nowrap shrink-0">
+                                                    <i class="fa-solid fa-circle-check text-[9px]"></i>
+                                                    <span>{{ $dcItem['status_label'] ?? 'ปลดทหารเรียบร้อย' }}</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- กลุ่มที่ 2: กำลังดำเนินการ / รอลงหมายเหตุ สด.6 --}}
+                        @if($dcPendingList->count() > 0)
+                            <div class="bg-white p-3 rounded-xl border border-amber-200 space-y-2">
+                                <div class="flex items-center justify-between border-b border-amber-100 pb-1.5">
+                                    <span class="text-xs font-black text-amber-800 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-clock text-amber-500"></i>
+                                        อยู่ระหว่างดำเนินการนำปลด ({{ $dcPendingList->count() }} นาย)
+                                    </span>
+                                    <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                                        กำลังติดตามเอกสาร / รอ สด.6
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    @foreach($dcPendingList as $idx => $dcItem)
+                                        @php
+                                            $statusText = $dcItem['status_label'] ?? 'กำลังดำเนินการ';
+                                            $isWaitNote = str_contains($statusText, 'รอลงหมายเหตุ');
+                                            $isMental   = ($dcItem['discharge_group'] ?? '') === 'mental';
+
+                                            $rowBorderCls = $isWaitNote
+                                                ? 'border-sky-200/80 border-l-sky-500 bg-sky-50/35'
+                                                : 'border-slate-200/90 border-l-amber-400 bg-slate-50/40';
+
+                                            $statusBadge = $isWaitNote
+                                                ? ['cls' => 'bg-sky-100 text-sky-800 border-sky-300', 'icon' => 'fa-pen-to-square']
+                                                : ['cls' => 'bg-amber-100 text-amber-800 border-amber-300', 'icon' => 'fa-clock'];
+
+                                            $groupBadgeCls = $isMental
+                                                ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                                : 'bg-teal-50 text-teal-800 border-teal-200';
+                                        @endphp
+                                        <div class="px-2.5 py-1.5 rounded-lg border border-l-4 {{ $rowBorderCls }} text-xs font-bold text-slate-800 leading-snug">
+                                            <div class="flex items-start justify-between gap-1.5">
+                                                <span class="min-w-0">
+                                                    <span class="text-amber-700 font-black">{{ $idx + 1 }}.</span>
+                                                    {{ $dcItem['full_name'] }}
+                                                    <span class="text-slate-500 font-semibold text-[11px]">({{ $dcItem['unit_name'] }})</span>
+                                                </span>
+                                                <span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-black border {{ $groupBadgeCls }}">
+                                                    {{ $dcItem['group_label'] }}
+                                                </span>
+                                            </div>
+                                            <div class="mt-1 flex flex-wrap items-center justify-between gap-1 pl-3.5">
+                                                <span class="text-[11px] font-bold text-indigo-700">Dx. {{ $dcItem['dx'] }}</span>
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border whitespace-nowrap shrink-0 {{ $statusBadge['cls'] }}">
+                                                    <i class="fa-solid {{ $statusBadge['icon'] }} text-[9px]"></i>
+                                                    <span>{{ $statusText }}</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
+                    @else
+                        <div class="bg-white p-6 rounded-xl border border-teal-200 text-center text-xs text-slate-400 italic">
+                            - ยังไม่มีรายชื่อทหารยื่นนำปลดในผลัดนี้ -
                         </div>
                     @endif
                 </div>
 
             </div>
-
         </div>
-
         <!-- 🎖️ แถบเครดิตระบบ M-CARE System ด้านล่างสุดของภาพสไลด์ -->
         <div class="mt-4 pt-2.5 border-t border-slate-300/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-bold text-slate-600 px-1">
             <div class="flex items-center gap-1.5">
